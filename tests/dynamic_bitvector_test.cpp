@@ -1,9 +1,13 @@
 #include "dmt/dynamic_bitvector.hpp"
+#include "dmt/parenthesis_to_bits.hpp"
+#include "dmt/pemb.hpp"
 #include "dmt/tree_visualizer.hpp"
 
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <random>
 #include <stdexcept>
@@ -174,6 +178,49 @@ void bounds_test() {
   assert(threw);
 }
 
+void parentheses_loader_test() {
+  const std::filesystem::path input = std::filesystem::temp_directory_path() / "dmt_parentheses_loader_test.par";
+  {
+    std::ofstream output(input);
+    output << "(()\n";
+  }
+
+  const dmt::DynamicBitVector all = dmt::parenthesis_to_bits(input);
+  assert(all.to_vector() == std::vector<bool>({true, true, false, false}));
+
+  const dmt::DynamicBitVector prefix = dmt::parenthesis_to_bits(input, 2U);
+  assert(prefix.to_vector() == std::vector<bool>({true, true, false, false}));
+  std::filesystem::remove(input);
+}
+
+void pemb_test() {
+  // B = (()()): a spanning tree with three vertices.
+  // B* = (): the unique face of the corresponding tree graph.
+  const dmt::DynamicPemb pemb = dmt::DynamicPemb::from_parentheses(
+      std::vector<bool>{true, true, false, true, false, false}, std::vector<bool>{true, false}, 2);
+  const dmt::IPemb& embedding = pemb;
+  assert(embedding.vertex_count() == 3U);
+  assert(embedding.face_count() == 1U);
+  assert(embedding.edge_count() == 2U);
+  assert(embedding.vertex_opening(0) == 0U);
+  assert(embedding.vertex_closing(0) == 5U);
+  assert(embedding.vertex_opening(1) == 1U);
+  assert(embedding.vertex_closing(1) == 2U);
+  assert(embedding.vertex_opening(2) == 3U);
+  assert(embedding.vertex_closing(2) == 4U);
+  assert(embedding.face_opening(0) == 0U);
+  assert(embedding.face_closing(0) == 1U);
+
+  bool threw = false;
+  try {
+    (void)dmt::DynamicPemb::from_parentheses(std::vector<bool>{true, false, true, false},
+                                              std::vector<bool>{true, false});
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  assert(threw);
+}
+
 }  // namespace
 
 int main() {
@@ -182,4 +229,6 @@ int main() {
   balanced_parentheses_queries();
   tree_visualization();
   bounds_test();
+  parentheses_loader_test();
+  pemb_test();
 }

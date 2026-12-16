@@ -204,6 +204,16 @@ Si la secuencia no es válida, la función lanza `std::invalid_argument`.
   forward search for a global excess, and matching-close lookup.
 - In this implementation `1` contributes `+1` and `0` contributes `-1`.
 
+## Initial PEMB support
+
+- `IPemb` defines the initial planar-embedding interface.
+- `DynamicPemb` owns a spanning-tree sequence `B` and a dual-tree sequence
+  `B*`, both backed by `DynamicBitVector`.
+- The first version validates the two trees and exposes their node/face
+  opening and closing positions. It derives `V`, `F`, and `E = V + F - 2`.
+- The full PEMB incidence sequence `A`, and therefore `mate`, `next`,
+  `first`, degree, face traversal, and neighbor queries, are deferred.
+
 ## Deferred work
 
 - Local, worst-case `O(log n)` merge/borrow handling for underfull segments.

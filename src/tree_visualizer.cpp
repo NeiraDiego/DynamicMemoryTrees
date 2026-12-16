@@ -49,15 +49,14 @@ void collect_by_depth(const TreeNode& node, std::vector<std::vector<const TreeNo
 }  // namespace
 
 std::string visualize_small_tree(const DynamicBitVector& bits) {
-  if (bits.size() < 2U || !bits.at(0) || bits.at(bits.size() - 1U) || bits.range_min_max().excess != 0 ||
-      bits.range_min_max().minimum < 0) {
-    throw std::invalid_argument("the bitvector is not a valid balanced-parentheses tree");
+  if (bits.empty() || bits.range_min_max().excess != 0 || bits.range_min_max().minimum < 0) {
+    throw std::invalid_argument("the bitvector is not a valid balanced-parentheses sequence");
   }
 
-  auto root = std::make_unique<TreeNode>(1);
+  auto root = std::make_unique<TreeNode>(0);
   std::vector<TreeNode*> open_nodes{root.get()};
-  std::size_t next_id = 2;
-  for (std::size_t position = 1; position + 1U < bits.size(); ++position) {
+  std::size_t next_id = 1;
+  for (std::size_t position = 0; position < bits.size(); ++position) {
     if (bits.at(position)) {
       auto child = std::make_unique<TreeNode>(next_id++);
       TreeNode* child_pointer = child.get();
@@ -65,13 +64,16 @@ std::string visualize_small_tree(const DynamicBitVector& bits) {
       open_nodes.push_back(child_pointer);
     } else {
       if (open_nodes.size() == 1U) {
-        throw std::invalid_argument("the bitvector closes the root before its final bit");
+        throw std::invalid_argument("the bitvector contains an unmatched closing parenthesis");
       }
       open_nodes.pop_back();
     }
   }
   if (open_nodes.size() != 1U) {
     throw std::invalid_argument("the bitvector has unclosed parentheses");
+  }
+  if (root->children.size() == 1U) {
+    root = std::move(root->children.front());
   }
 
   std::size_t leaf_count{};

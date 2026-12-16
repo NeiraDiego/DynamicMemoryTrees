@@ -13,7 +13,24 @@ ctest --test-dir build --output-on-failure
 ```
 
 Or run `./compilar.sh` to configure and rebuild the library, tests, and the
-`preuba` example. Execute it with `./build/preuba`.
+`prueba` example. Execute it with `./build/prueba`.
+
+Load a parentheses dataset, optionally limiting how many source parentheses are
+read. Any still-open parentheses at that limit are closed. The initial display
+shows only the root and its second level; enter a node number to expand it, or
+`q` to exit. After selecting a node, its opening and closing bit positions are
+shown:
+
+```sh
+./build/interactive_visualizer wiki 100
+```
+
+## PEMB (initial support)
+
+`dmt::DynamicPemb` implements the initial `dmt::IPemb` interface using a
+balanced-parentheses spanning tree and a balanced-parentheses dual tree. This
+first version exposes counts and opening/closing positions; it does not yet
+store PEMB's incidence sequence `A` or provide edge navigation.
 
 `PROJECT_MEMORY.md` records the agreed scope, architectural decisions, and
 deferred work for future sessions or model changes.
