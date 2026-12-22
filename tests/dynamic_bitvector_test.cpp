@@ -196,9 +196,20 @@ void parentheses_loader_test() {
 void pemb_test() {
   // B = (()()): a spanning tree with three vertices.
   // B* = (): the unique face of the corresponding tree graph.
+  // A = 11011011: 1 selects the next bit of B, 0 the next bit of B*.
+  const std::vector<bool> incidence{true, true, false, true, true, false, true, true};
   const dmt::DynamicPemb pemb = dmt::DynamicPemb::from_parentheses(
-      std::vector<bool>{true, true, false, true, false, false}, std::vector<bool>{true, false}, 2);
+      std::vector<bool>{true, true, false, true, false, false}, std::vector<bool>{true, false}, incidence, 2);
   const dmt::IPemb& embedding = pemb;
+  assert(embedding.incidence_sequence().to_vector() == incidence);
+  assert(embedding.spanning_tree().to_vector() ==
+         std::vector<bool>({true, true, false, true, false, false}));
+  assert(embedding.dual_tree().to_vector() == std::vector<bool>({true, false}));
+  assert(embedding.incidence_sequence().check_invariants());
+  const std::vector<bool> interleaved{true, true, true, false, true, false, false, false};
+  for (std::size_t position = 0; position < interleaved.size(); ++position) {
+    assert(embedding.bit_at(position) == interleaved[position]);
+  }
   assert(embedding.vertex_count() == 3U);
   assert(embedding.face_count() == 1U);
   assert(embedding.edge_count() == 2U);
@@ -213,8 +224,37 @@ void pemb_test() {
 
   bool threw = false;
   try {
+    (void)embedding.bit_at(incidence.size());
+  } catch (const std::out_of_range&) {
+    threw = true;
+  }
+  assert(threw);
+
+  threw = false;
+  try {
     (void)dmt::DynamicPemb::from_parentheses(std::vector<bool>{true, false, true, false},
-                                              std::vector<bool>{true, false});
+                                              std::vector<bool>{true, false},
+                                              std::vector<bool>{true, true, true, true, false, false});
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  assert(threw);
+
+  threw = false;
+  try {
+    (void)dmt::DynamicPemb::from_parentheses(
+        std::vector<bool>{true, true, false, true, false, false}, std::vector<bool>{true, false},
+        std::vector<bool>{true, true, false, true, true, false, true});
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  assert(threw);
+
+  threw = false;
+  try {
+    (void)dmt::DynamicPemb::from_parentheses(
+        std::vector<bool>{true, true, false, true, false, false}, std::vector<bool>{true, false},
+        std::vector<bool>{true, true, false, true, true, false, false, false});
   } catch (const std::invalid_argument&) {
     threw = true;
   }

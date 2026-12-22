@@ -207,12 +207,18 @@ Si la secuencia no es válida, la función lanza `std::invalid_argument`.
 ## Initial PEMB support
 
 - `IPemb` defines the initial planar-embedding interface.
-- `DynamicPemb` owns a spanning-tree sequence `B` and a dual-tree sequence
-  `B*`, both backed by `DynamicBitVector`.
-- The first version validates the two trees and exposes their node/face
-  opening and closing positions. It derives `V`, `F`, and `E = V + F - 2`.
-- The full PEMB incidence sequence `A`, and therefore `mate`, `next`,
-  `first`, degree, face traversal, and neighbor queries, are deferred.
+- `DynamicPemb` owns an explicitly supplied interleaving sequence `A`, a
+  spanning-tree sequence `B`, and a dual-tree sequence `B*`, all backed by
+  `DynamicBitVector`. `1` in `A` selects the next bit from `B`; `0` selects the
+  next bit from `B*`. Both trees use `1` for `(` and `0` for `)`.
+- For global position `i`, `bit_at(i)` reads `B[rank1(A, i)]` when `A[i] == 1`,
+  or `B*[i - rank1(A, i)]` otherwise. Construction requires exactly `|B|`
+  ones and `|B*|` zeroes in `A`; it cannot infer the interleaving from the
+  trees alone.
+- The implementation validates both trees and the interleaving, exposes
+  node/face opening and closing positions, and derives `V`, `F`, and
+  `E = V + F - 2`. It does not yet construct `A` from a graph or expose
+  `mate`, `next`, `first`, degree, face traversal, or neighbor queries.
 
 ## Deferred work
 

@@ -27,10 +27,13 @@ shown:
 
 ## PEMB (initial support)
 
-`dmt::DynamicPemb` implements the initial `dmt::IPemb` interface using a
-balanced-parentheses spanning tree and a balanced-parentheses dual tree. This
-first version exposes counts and opening/closing positions; it does not yet
-store PEMB's incidence sequence `A` or provide edge navigation.
+`dmt::DynamicPemb` stores the balanced-parentheses spanning tree `B`, its dual
+tree `B*`, and an explicitly supplied interleaving sequence `A`. In `A`, `1`
+selects the next bit of `B` and `0` selects the next bit of `B*`; `bit_at(i)`
+returns the selected tree bit at global position `i`. Construct it with
+`DynamicPemb::from_parentheses(B, B_star, A)`. The implementation validates the
+interleaving and exposes counts and opening/closing positions, but does not yet
+construct `A` from a graph or provide edge navigation.
 
 `PROJECT_MEMORY.md` records the agreed scope, architectural decisions, and
 deferred work for future sessions or model changes.

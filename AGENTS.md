@@ -7,7 +7,7 @@
 
 ## Where changes belong
 - `include/dmt/` defines the public library API; `src/` implements it. `src/dynamic_bitvector.cpp` owns both the packed size-class cell lists and the AVL/range-min-max index; `src/pemb.cpp` builds on that bitvector, not a separate tree store.
-- `DynamicPemb` currently holds only the spanning-tree `B` and dual-tree `B*`; incidence sequence `A` and edge navigation are not implemented. See `PROJECT_MEMORY.md` for detailed descriptions of the data structures, design background, and deferred work; verify current behavior in code.
+- `DynamicPemb` requires an explicit interleaving sequence `A` in addition to spanning-tree `B` and dual-tree `B*`: `1` selects the next `B` bit, `0` the next `B*` bit. `A` cannot be inferred from the trees; edge navigation is not implemented. See `PROJECT_MEMORY.md` for detailed descriptions of the data structures, design background, and deferred work; verify current behavior in code.
 - `interactive_visualizer.cpp` accepts a path or a dataset name resolved as `data/<name>.par` **relative to the working directory** (e.g. `./build/interactive_visualizer wiki 100` from the repo root). The count limits source parentheses, then the loader closes remaining opens.
 
 ## Invariants easy to break
