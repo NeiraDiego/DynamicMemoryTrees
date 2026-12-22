@@ -30,7 +30,7 @@ struct Cell {
   std::array<std::uint64_t, 8> words{};
 };
 
-struct Pool {
+struct CellList {
   std::size_t segment_length{};
   std::size_t cell_bits{};
   std::vector<Cell> cells;
@@ -93,26 +93,26 @@ struct DynamicBitVector::Impl {
     if (l == 0 || l > kMaxSegmentBits) {
       throw std::invalid_argument("segment_bits must be in [1, 256]");
     }
-    pools.reserve(cell_bits);
+    cell_lists.reserve(cell_bits);
     for (std::size_t length = 1; length <= cell_bits; ++length) {
-      pools.push_back(Pool{length, cell_bits, {}, {}});
+      cell_lists.push_back(CellList{length, cell_bits, {}, {}});
     }
   }
 
   std::size_t l;
   std::size_t cell_bits;
-  std::vector<Pool> pools;
+  std::vector<CellList> cell_lists;
   std::unique_ptr<Node> root;
 
-  [[nodiscard]] Pool& pool(Handle handle) { return pools.at(handle.class_index()); }
-  [[nodiscard]] const Pool& pool(Handle handle) const { return pools.at(handle.class_index()); }
+  [[nodiscard]] CellList& cell_list(Handle handle) { return cell_lists.at(handle.class_index()); }
+  [[nodiscard]] const CellList& cell_list(Handle handle) const { return cell_lists.at(handle.class_index()); }
 
   [[nodiscard]] Handle allocate(Node* owner, const std::vector<bool>& bits) {
     if (bits.empty() || bits.size() > cell_bits) {
       throw std::logic_error("invalid segment length");
     }
     const std::size_t class_index = bits.size() - 1U;
-    Pool& target = pools[class_index];
+    CellList& target = cell_lists[class_index];
     if (target.owners.size() > kHandleOrdinalMask) {
       throw std::overflow_error("relative segment handle capacity exhausted");
     }
@@ -126,7 +126,7 @@ struct DynamicBitVector::Impl {
   }
 
   void release(Handle handle) {
-    Pool& source = pool(handle);
+    CellList& source = cell_list(handle);
     const std::size_t ordinal = handle.ordinal();
     const std::size_t last = source.owners.size() - 1U;
     if (ordinal != last) {
@@ -141,7 +141,7 @@ struct DynamicBitVector::Impl {
   }
 
   [[nodiscard]] std::vector<bool> read(Handle handle, std::size_t length) const {
-    const Pool& source = pool(handle);
+    const CellList& source = cell_list(handle);
     std::vector<bool> bits(length);
     for (std::size_t bit = 0; bit < length; ++bit) {
       bits[bit] = source.get(handle.ordinal(), bit);
@@ -152,7 +152,7 @@ struct DynamicBitVector::Impl {
   [[nodiscard]] RangeMinMaxSummary summarize(Handle handle, std::size_t length) const {
     RangeMinMaxSummary result{0, std::numeric_limits<std::int64_t>::max(),
                               std::numeric_limits<std::int64_t>::min(), 0};
-    const Pool& source = pool(handle);
+    const CellList& source = cell_list(handle);
     for (std::size_t bit = 0; bit < length; ++bit) {
       result.excess += source.get(handle.ordinal(), bit) ? 1 : -1;
       if (result.excess < result.minimum) {
@@ -307,7 +307,7 @@ struct DynamicBitVector::Impl {
 
   void set_at(std::unique_ptr<Node>& node, std::size_t position, bool value) {
     if (node->leaf()) {
-      Pool& source = pool(node->handle);
+      CellList& source = cell_list(node->handle);
       source.set(node->handle.ordinal(), position, value);
       refresh(*node);
       return;
@@ -417,7 +417,7 @@ struct DynamicBitVector::Impl {
     }
     if (node.leaf()) {
       std::int64_t result{};
-      const Pool& source = pool(node.handle);
+      const CellList& source = cell_list(node.handle);
       for (std::size_t bit = 0; bit < count; ++bit) {
         result += source.get(node.handle.ordinal(), bit) ? 1 : -1;
       }
@@ -439,7 +439,7 @@ struct DynamicBitVector::Impl {
     }
     if (node.leaf()) {
       std::size_t result{};
-      const Pool& source = pool(node.handle);
+      const CellList& source = cell_list(node.handle);
       for (std::size_t bit = 0; bit < count; ++bit) {
         result += source.get(node.handle.ordinal(), bit) ? 1U : 0U;
       }
@@ -455,7 +455,7 @@ struct DynamicBitVector::Impl {
   [[nodiscard]] std::optional<std::size_t> select_one(const Node& node, std::size_t occurrence,
                                                        std::size_t offset) const {
     if (node.leaf()) {
-      const Pool& source = pool(node.handle);
+      const CellList& source = cell_list(node.handle);
       for (std::size_t bit = 0; bit < node.length; ++bit) {
         if (source.get(node.handle.ordinal(), bit) && occurrence-- == 0) {
           return offset + bit;
@@ -479,7 +479,7 @@ struct DynamicBitVector::Impl {
       return std::nullopt;
     }
     if (node.leaf()) {
-      const Pool& source = pool(node.handle);
+      const CellList& source = cell_list(node.handle);
       for (std::size_t bit = 0; bit < node.length; ++bit) {
         prefix += source.get(node.handle.ordinal(), bit) ? 1 : -1;
         if (offset + bit >= begin && prefix == target) {
@@ -503,7 +503,7 @@ struct DynamicBitVector::Impl {
       if ((!is_root && (node->length < l || node->length > cell_bits)) || node->total != node->length) {
         return false;
       }
-      const Pool& source = pool(node->handle);
+      const CellList& source = cell_list(node->handle);
       const RangeMinMaxSummary summary = summarize(node->handle, node->length);
       return source.segment_length == node->length && node->handle.ordinal() < source.owners.size() &&
              source.owners[node->handle.ordinal()] == node.get() && node->excess == summary.excess &&
@@ -565,7 +565,7 @@ bool DynamicBitVector::at(std::size_t position) const {
   }
   std::size_t local{};
   const Node& leaf = impl_->locate(*impl_->root, position, local);
-  return impl_->pool(leaf.handle).get(leaf.handle.ordinal(), local);
+  return impl_->cell_list(leaf.handle).get(leaf.handle.ordinal(), local);
 }
 
 void DynamicBitVector::set(std::size_t position, bool value) {
@@ -650,10 +650,10 @@ std::vector<bool> DynamicBitVector::to_vector() const {
 MemoryStatistics DynamicBitVector::memory_statistics() const {
   MemoryStatistics result;
   result.useful_bits = size();
-  for (const Pool& pool : impl_->pools) {
-    result.allocated_cells += pool.cells.size();
-    result.cell_capacity_bits += pool.cells.size() * impl_->cell_bits;
-    result.segments += pool.owners.size();
+  for (const CellList& cell_list : impl_->cell_lists) {
+    result.allocated_cells += cell_list.cells.size();
+    result.cell_capacity_bits += cell_list.cells.size() * impl_->cell_bits;
+    result.segments += cell_list.owners.size();
   }
   std::size_t nodes{};
   (void)impl_->validate(impl_->root, true, nodes);

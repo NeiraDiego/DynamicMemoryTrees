@@ -26,9 +26,9 @@ ordinales.
 
 - Segments hold from `L` to `2L` bits, except that a whole vector of at most
   `2L` bits is allowed in one shorter segment.
-- A size-class pool packs equal-length segments contiguously in fixed `2L`-bit
-  cells. A 32-bit handle encodes the size class and ordinal within that pool.
-- Removing a pool entry moves the class's final entry into its place. Internal
+- A size-class cell list packs equal-length segments contiguously in fixed
+  `2L`-bit cells. A 32-bit handle encodes the size class and ordinal within it.
+- Removing a cell-list entry moves the class's final entry into its place. Internal
   back-pointers update the moved AVL leaf; these pointers are CPU-only and are
   not part of the persistent representation.
 - An AVL tree indexes segments by accumulated bit length. It supports access,
@@ -46,21 +46,21 @@ sin codificación adicional, y tiene longitud entre `L` y `2L`. Solo la raíz
 puede ser más corta que `L`, cuando toda la secuencia tiene a lo sumo `2L`
 bits. `L` se pasa al constructor y actualmente admite valores de 1 a 256.
 
-Los segmentos del mismo tamaño pertenecen al mismo `Pool`. Cada `Pool` los
-empaqueta uno detrás de otro en `Cell`s de `2L` bits. El primer segmento no
-tiene por qué comenzar al inicio de una celda y un segmento puede cruzar el
+Los segmentos del mismo tamaño pertenecen a la misma `CellList`. Cada
+`CellList` los empaqueta uno detrás de otro en celdas `Cell` de `2L` bits. El
+primer segmento no tiene por qué comenzar al inicio de una celda y puede cruzar el
 límite entre dos celdas. Por tanto, la capacidad no se desperdicia por cada
 segmento individual: solamente puede quedar espacio sin usar al final de cada
-pool.
+lista de celdas.
 
 La ubicación persistente de un segmento es un `Handle` de 32 bits. Sus 9 bits
 superiores codifican la clase de tamaño y sus 23 bits inferiores codifican el
-ordinal del segmento dentro de ese pool. El offset físico se deriva como
-`ordinal * longitud_del_segmento`; no se guarda un puntero a la celda ni un
+ordinal del segmento dentro de esa lista de celdas. El offset físico se deriva
+como `ordinal * longitud_del_segmento`; no se guarda un puntero a la celda ni un
 offset de máquina de 64 bits.
 
-Al liberar un segmento, el último segmento del mismo pool se copia sobre el
-hueco liberado. Este procedimiento mantiene el pool compacto. Como el segmento
+Al liberar un segmento, el último segmento de la misma lista de celdas se
+copia sobre el hueco liberado. Esto mantiene la lista compacta. Como el segmento
 movido cambia de ordinal, se actualiza su handle mediante un back-pointer de
 CPU al nodo hoja que lo referencia. Ese back-pointer es metadato transitorio y
 no forma parte del formato persistente o serializable.
@@ -165,19 +165,19 @@ Si la secuencia no es válida, la función lanza `std::invalid_argument`.
   En el paper se propone `L = log^2 n`; en esta implementación es configurable
   para facilitar pruebas y mediciones.
 - **Cell**: bloque físico fijo de `2L` bits que contiene datos de uno o más
-  segmentos del mismo pool. No es un nodo del árbol.
-- **Pool**: clase de tamaño para todos los segmentos de una misma longitud. Es
-  dueño de sus cells y de la lista de propietarios de sus entradas compactadas.
-- **Size class**: índice de un pool. La clase está determinada por la longitud
+  segmentos de la misma lista de celdas. No es un nodo del árbol.
+- **CellList**: clase de tamaño para todos los segmentos de una misma longitud.
+  Es dueña de sus celdas y de la lista de propietarios de sus entradas compactadas.
+- **Size class**: índice de una lista de celdas. La clase está determinada por la longitud
   exacta del segmento, no por un intervalo redondeado.
-- **Handle**: referencia relativa compacta de 32 bits a una entrada de pool. No
-  es un puntero de memoria. En el código se llama `Handle`; el término correcto
-  es *handle*, no *handler*.
-- **Ordinal**: índice de un segmento dentro de su pool. Junto con la clase de
+- **Handle**: referencia relativa compacta de 32 bits a una entrada de la lista
+  de celdas. No es un puntero de memoria. En el código se llama `Handle`; el
+  término correcto es *handle*, no *handler*.
+- **Ordinal**: índice de un segmento dentro de su lista de celdas. Junto con la clase de
   tamaño permite reconstruir su posición física.
-- **Back-pointer**: puntero interno desde una entrada de pool al nodo hoja que
-  la posee. Solo se usa al compactar un pool para reparar el handle del
-  segmento movido.
+- **Back-pointer**: puntero interno desde una entrada de la lista de celdas al
+  nodo hoja que la posee. Solo se usa al compactar una lista de celdas para
+  reparar el handle del segmento movido.
 - **AVL**: árbol binario autoequilibrado. Su diferencia de alturas entre hijos
   se mantiene a lo sumo en uno mediante rotaciones.
 - **Hoja**: nodo AVL que representa exactamente un segmento y contiene su
@@ -229,11 +229,11 @@ Si la secuencia no es válida, la función lanza `std::invalid_argument`.
 - Keep CPU-only maintenance metadata separate from serializable arena data.
 - Extend AVL aggregates in-place for the range min-max tree rather than adding
   a second indexing tree.
-- Benchmarks must report useful bits, cell capacity, pool metadata, and node
+- Benchmarks must report useful bits, cell capacity, cell-list metadata, and node
   metadata separately.
-- El formato destinado a GPU debe describir pools, cells y handles mediante
-  arrays planos de tamaños definidos; no puede depender de `std::unique_ptr`,
-  `std::vector` ni de los back-pointers de CPU.
+- El formato destinado a GPU debe describir listas de celdas, celdas y handles
+  mediante arrays planos de tamaños definidos; no puede depender de
+  `std::unique_ptr`, `std::vector` ni de los back-pointers de CPU.
 - La semántica actual de `m` y `M` excluye el exceso inicial cero del rango y
   considera prefijos después de consumir un bit. Cualquier futura RMQ debe
   mantener esta convención o documentar explícitamente una conversión.
